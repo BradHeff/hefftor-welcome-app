@@ -245,7 +245,9 @@ class Main(Gtk.Window):
             fn.message_box(self, "Could not start the installer",
                            "{} was not found.".format(fn.INSTALLER), Gtk.MessageType.ERROR)
             return
+        # Get out of the way: the welcome window would float over Calamares.
         self.notify("<span foreground='green'>Starting the installer...</span>")
+        GLib.timeout_add_seconds(2, Gtk.main_quit)
 
     def run_gparted(self):
         fn.launch(["pkexec", "/usr/bin/gparted"])
