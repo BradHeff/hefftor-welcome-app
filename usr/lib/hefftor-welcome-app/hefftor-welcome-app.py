@@ -265,15 +265,20 @@ class Main(Gtk.Window):
             self.notify("<span foreground='orange'>Install HefftorLinux first, then add "
                         "applications from here.</span>")
             return
+        if getattr(self, "installing", False):
+            self.notify("<span foreground='orange'>Please wait for the current install to finish.</span>")
+            return
         if fn.is_installed(app["install"]):
             self.notify("<span foreground='green'>{} is already installed.</span>".format(app["name"]))
             return
+        self.installing = True
         self.progress.show()
         self.progress.set_text("Installing " + app["name"])
         self.progress.set_show_text(True)
         self.pulse = GLib.timeout_add(120, lambda: self.progress.pulse() or True)
 
         def done(ok, output):
+            self.installing = False
             GLib.source_remove(self.pulse)
             self.progress.hide()
             if ok:
