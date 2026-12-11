@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-/usr/lib/hefftor-welcome-app/hefftor_welcome_app
+exec python3 /usr/lib/hefftor-welcome-app/hefftor-welcome-app.py "$@"
