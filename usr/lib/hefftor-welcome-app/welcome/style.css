@@ -1,0 +1,59 @@
+/* HefftorLinux Welcome. Colours come from the bull logo:
+   red #ff3d5a, magenta #c43ad0, violet #6c63ff. */
+
+@define-color accent_bg_color #b03bd4;
+@define-color accent_color #c45be3;
+@define-color accent_fg_color #ffffff;
+
+.hero {
+  padding: 28px 32px;
+  border-radius: 18px;
+  background-image: linear-gradient(120deg, #ff3d5a 0%, #c43ad0 48%, #6c63ff 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 20px alpha(#6c3ad0, 0.25);
+}
+
+.hero-logo {
+  border-radius: 999px;
+  box-shadow: 0 4px 16px alpha(black, 0.35);
+}
+
+.hero-eyebrow {
+  font-weight: 700;
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
+.hero-title {
+  font-weight: 900;
+  font-size: 2.6em;
+}
+
+.hero-subtitle {
+  font-size: 1.05em;
+  opacity: 0.92;
+}
+
+.action-card {
+  padding: 0;
+  min-height: 120px;
+}
+
+.action-card .card-icon {
+  color: @accent_color;
+}
+
+.suggested-card {
+  background-image: linear-gradient(135deg, alpha(#c43ad0, 0.20), alpha(#6c63ff, 0.20));
+  box-shadow: inset 0 0 0 2px alpha(@accent_bg_color, 0.65);
+}
+
+.keycap {
+  font-family: monospace;
+  font-size: 0.9em;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background-color: alpha(currentColor, 0.08);
+  box-shadow: inset 0 -1px alpha(currentColor, 0.18);
+}
