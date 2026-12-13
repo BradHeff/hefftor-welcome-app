@@ -49,3 +49,16 @@ def test_profiles_have_names():
     for key in ("gnome", "xfce", "bspwm", "herbstluftwm", "other"):
         p = desktop.profile(key)
         assert p.name and p.tagline
+
+
+def test_display_name_prefers_full_name(monkeypatch):
+    import pwd
+    from welcome import system
+
+    class Pw:
+        pw_gecos = ""
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: Pw)
+    monkeypatch.setattr(system, "username", lambda: "biostest")
+    assert system.display_name() == "Biostest"
+    Pw.pw_gecos = "Bios Tester,,,"
+    assert system.display_name() == "Bios Tester"

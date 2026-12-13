@@ -8,6 +8,7 @@ an async Gio.Subprocess and report back through callbacks.
 """
 
 import getpass
+import pwd
 import os
 import shutil
 import subprocess
@@ -30,6 +31,15 @@ PACMAN_LOCK = "/var/lib/pacman/db.lck"
 
 def username():
     return getpass.getuser()
+
+
+def display_name():
+    """The account's full name (GECOS), else the login name capitalised."""
+    try:
+        full = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+    except (KeyError, OSError):
+        full = ""
+    return full or username().capitalize()
 
 
 def is_live():

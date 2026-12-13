@@ -250,7 +250,7 @@ class Window(Adw.ApplicationWindow):
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                        valign=Gtk.Align.CENTER, hexpand=True)
         eyebrow = Gtk.Label(label=("Live session" if self.live else "Welcome, " +
-                                   system.username().capitalize()), xalign=0)
+                                   system.display_name()), xalign=0)
         eyebrow.add_css_class("hero-eyebrow")
         title = Gtk.Label(label="HefftorLinux", xalign=0)
         title.add_css_class("hero-title")
