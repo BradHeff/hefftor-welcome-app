@@ -1,0 +1,64 @@
+"""Run with: python3 -m pytest tests (needs python-gobject)."""
+import os
+import sys
+import textwrap
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "usr", "lib", "hefftor-welcome-app"))
+
+from welcome import desktop  # noqa: E402
+
+
+def test_detect_from_environment(monkeypatch):
+    monkeypatch.delenv("HEFFTOR_WELCOME_DESKTOP", raising=False)
+    for value, expected in (("GNOME", "gnome"), ("ubuntu:GNOME", "gnome"), ("XFCE", "xfce"),
+                            ("bspwm", "bspwm"), ("herbstluftwm", "herbstluftwm")):
+        monkeypatch.setenv("XDG_CURRENT_DESKTOP", value)
+        assert desktop.detect() == expected
+
+
+def test_parse_sxhkd(tmp_path):
+    rc = tmp_path / "sxhkdrc"
+    rc.write_text(textwrap.dedent("""\
+        #################################################################
+        # SUPER + FUNCTION KEYS
+        #################################################################
+
+        # Web browser
+        super + F1
+        \tfirefox
+
+        super + F2
+        \tno comment so skipped
+
+        #urxvt
+        super + Return
+        \turxvt
+        """))
+    sections = desktop.parse_sxhkd(str(rc))
+    assert sections == [("Super + Function Keys",
+                         [("Super + F1", "Web browser"), ("Super + Enter", "urxvt")])]
+
+
+def test_parse_hlwm(tmp_path):
+    rc = tmp_path / "autostart"
+    rc.write_text("# open a terminal\nhc keybind $Mod-Return spawn alacritty\n")
+    assert desktop.parse_hlwm(str(rc)) == [("Shortcuts", [("Super + Enter", "open a terminal")])]
+
+
+def test_profiles_have_names():
+    for key in ("gnome", "xfce", "bspwm", "herbstluftwm", "other"):
+        p = desktop.profile(key)
+        assert p.name and p.tagline
+
+
+def test_display_name_prefers_full_name(monkeypatch):
+    import pwd
+    from welcome import system
+
+    class Pw:
+        pw_gecos = ""
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: Pw)
+    monkeypatch.setattr(system, "username", lambda: "biostest")
+    assert system.display_name() == "Biostest"
+    Pw.pw_gecos = "Bios Tester,,,"
+    assert system.display_name() == "Bios Tester"
