@@ -5,7 +5,7 @@
 
 import os
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from . import catalog, desktop, system
 
@@ -195,14 +195,32 @@ class Window(Adw.ApplicationWindow):
             menu.append("Show at startup", "app.autostart")
         menu.append("About HefftorLinux Welcome", "app.about")
         menu.append("Quit", "app.quit")
-        header = Adw.HeaderBar()
-        header.set_title_widget(Adw.WindowTitle(title="HefftorLinux", subtitle=self.profile.name))
+        # No centred title here: the header bar keeps equal room on both
+        # sides of it, so with GNOME's close/minimize/maximize buttons on the
+        # left a narrow sidebar cut "HefftorLinux" down to "HefftorLi...".
+        # The name goes in its own block above the pages instead.
+        header = Adw.HeaderBar(show_title=False)
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
                                        tooltip_text="Main menu"))
 
+        brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2,
+                        margin_start=18, margin_end=12, margin_top=6, margin_bottom=6)
+        brand.add_css_class("sidebar-brand")
+        name = Gtk.Label(label="HefftorLinux", xalign=0)
+        name.add_css_class("sidebar-brand-title")
+        edition = Gtk.Label(label=self.profile.name, xalign=0,
+                            ellipsize=Pango.EllipsizeMode.END)
+        edition.add_css_class("dim-label")
+        edition.add_css_class("caption")
+        brand.append(name)
+        brand.append(edition)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        column.append(brand)
+        column.append(self.nav)
+
         view = Adw.ToolbarView()
         view.add_top_bar(header)
-        view.set_content(Gtk.ScrolledWindow(child=self.nav,
+        view.set_content(Gtk.ScrolledWindow(child=column,
                                             hscrollbar_policy=Gtk.PolicyType.NEVER))
         page = Adw.NavigationPage(title="HefftorLinux", tag="sidebar")
         page.set_child(view)

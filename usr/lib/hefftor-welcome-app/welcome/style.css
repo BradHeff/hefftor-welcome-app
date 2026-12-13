@@ -25,6 +25,11 @@
   opacity: 0.85;
 }
 
+.sidebar-brand-title {
+  font-weight: 800;
+  font-size: 1.25em;
+}
+
 .hero-title {
   font-weight: 900;
   font-size: 2.6em;
