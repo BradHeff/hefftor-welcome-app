@@ -16,6 +16,16 @@ def test_detect_from_environment(monkeypatch):
         assert desktop.detect() == expected
 
 
+def test_detect_plasma(monkeypatch):
+    monkeypatch.delenv("HEFFTOR_WELCOME_DESKTOP", raising=False)
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    monkeypatch.setattr(desktop, "hyprkwin_enabled", lambda: False)
+    assert desktop.detect() == "plasma"
+    monkeypatch.setattr(desktop, "hyprkwin_enabled", lambda: True)
+    assert desktop.detect() == "plasma-tiling"
+    assert desktop.profile("plasma-tiling").shortcuts()[0][0] == "Apps"
+
+
 def test_parse_sxhkd(tmp_path):
     rc = tmp_path / "sxhkdrc"
     rc.write_text(textwrap.dedent("""\
@@ -46,7 +56,7 @@ def test_parse_hlwm(tmp_path):
 
 
 def test_profiles_have_names():
-    for key in ("gnome", "xfce", "bspwm", "herbstluftwm", "other"):
+    for key in ("gnome", "xfce", "bspwm", "herbstluftwm", "plasma", "plasma-tiling", "other"):
         p = desktop.profile(key)
         assert p.name and p.tagline
 
