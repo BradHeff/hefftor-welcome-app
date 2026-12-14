@@ -16,10 +16,11 @@ from dataclasses import dataclass, field
 from . import system
 
 GNOME, XFCE, BSPWM, HLWM, OTHER = "gnome", "xfce", "bspwm", "herbstluftwm", "other"
+PLASMA, PLASMA_TILING = "plasma", "plasma-tiling"
 
 
 def detect():
-    """Return GNOME, XFCE, BSPWM, HLWM or OTHER for the running session."""
+    """Return GNOME, XFCE, BSPWM, HLWM, PLASMA, PLASMA_TILING or OTHER for the running session."""
     forced = os.environ.get("HEFFTOR_WELCOME_DESKTOP")
     if forced:
         return forced
@@ -30,6 +31,8 @@ def detect():
         for name in (HLWM, BSPWM, XFCE, GNOME):
             if name in value:
                 return name
+        if value in ("kde", "plasma", "plasmawayland", "plasmax11"):
+            return PLASMA_TILING if hyprkwin_enabled() else PLASMA
     # Plain window managers started from .xinitrc often set nothing at all.
     for name, proc in ((BSPWM, "bspwm"), (HLWM, "herbstluftwm"),
                        (XFCE, "xfce4-session"), (GNOME, "gnome-shell")):
@@ -40,6 +43,20 @@ def detect():
         except OSError:
             break
     return OTHER
+
+
+def hyprkwin_enabled():
+    """True when the HyprKwin tiling script is installed and switched on."""
+    if not os.path.isdir("/usr/share/kwin/scripts/hyprkwin") and not os.path.isdir(
+            os.path.expanduser("~/.local/share/kwin/scripts/hyprkwin")):
+        return False
+    try:
+        out = subprocess.run(["kreadconfig6", "--file", "kwinrc", "--group", "Plugins",
+                              "--key", "hyprkwinEnabled"], capture_output=True, text=True,
+                             timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out == "true"
 
 
 @dataclass
@@ -73,6 +90,10 @@ class Profile:
             return GNOME_SHORTCUTS
         if self.key == XFCE:
             return XFCE_SHORTCUTS
+        if self.key == PLASMA:
+            return PLASMA_SHORTCUTS
+        if self.key == PLASMA_TILING:
+            return TILING_SHORTCUTS
         return []
 
 
@@ -124,6 +145,21 @@ XFCE_TOOLS = [
 ]
 
 
+PLASMA_TOOLS = [
+    Tool("System Settings", "Wi-Fi, displays, sound, users and more",
+         "emblem-system-symbolic", ["systemsettings"]),
+    Tool("Global theme", "Colours, icons, cursors and the splash screen",
+         "applications-graphics-symbolic", ["kcmshell6", "kcm_lookandfeel"]),
+    Tool("Login screen", "Change the login screen theme and background",
+         "avatar-default-symbolic", ["kcmshell6", "kcm_sddm"]),
+]
+
+TILING_TOOLS = [
+    Tool("Tiling settings", "HyprKwin layouts, gaps, borders and rules",
+         "view-grid-symbolic", ["kcmshell6", "kcm_kwin_scripts"]),
+]
+
+
 def profile(key=None):
     key = key or detect()
     if key == GNOME:
@@ -137,6 +173,17 @@ def profile(key=None):
     if key == XFCE:
         return Profile(XFCE, "XFCE", "A light, familiar desktop that's easy to make your own.",
                        False, [t for t in XFCE_TOOLS + COMMON_TOOLS if t.available])
+    if key in (PLASMA, PLASMA_TILING):
+        tiling = key == PLASMA_TILING
+        tools = (TILING_TOOLS if tiling else []) + PLASMA_TOOLS + \
+            [t for t in COMMON_TOOLS if t.title != "Login screen"]
+        tools = [t for t in tools if t.available]
+        if tiling:
+            return Profile(key, "Plasma Tiling",
+                           "KDE Plasma that tiles itself, with HyprKwin by dgbooth.",
+                           False, tools, "Windows tile as they open. Super + K lists every key.")
+        return Profile(key, "Plasma", "The full KDE Plasma desktop, themed and ready to go.",
+                       False, tools, "Press Super to open the menu and search for apps.")
     if key in (BSPWM, HLWM):
         name = "bspwm" if key == BSPWM else "herbstluftwm"
         return Profile(key, name, "A fast tiling window manager driven by the keyboard.",
@@ -246,6 +293,45 @@ GNOME_SHORTCUTS = [
         ("Super + L", "Lock the screen"),
         ("Super + V", "Show notifications"),
         ("Print", "Take a screenshot"),
+    ]),
+]
+
+PLASMA_SHORTCUTS = [
+    ("Essentials", [
+        ("Super", "Open the application menu"),
+        ("Alt + Space", "Search apps, files and more (KRunner)"),
+        ("Ctrl + Alt + T", "Open a terminal"),
+        ("Super + E", "Open Dolphin"),
+        ("Super + W", "Overview of windows and desktops"),
+        ("Alt + Tab", "Switch between windows"),
+        ("Super + Left / Right", "Tile a window to one half"),
+        ("Super + L", "Lock the screen"),
+        ("Print", "Take a screenshot"),
+    ]),
+]
+
+TILING_SHORTCUTS = [
+    ("Apps", [
+        ("Super + Enter", "Open a terminal"),
+        ("Super + Space", "Search apps, files and more (KRunner)"),
+        ("Super + E", "Open Dolphin"),
+        ("Super + K", "Every HyprKwin key, searchable"),
+    ]),
+    ("Windows", [
+        ("Super + Arrows", "Move focus"),
+        ("Super + Shift + Arrows", "Swap windows"),
+        ("Super + Q", "Close the focused window"),
+        ("Super + T", "Float or tile the window"),
+        ("Super + F", "Full screen"),
+        ("Super + J", "Turn the split the other way"),
+        ("Super + Shift + J", "Next layout (dwindle, master, monocle, scrolling, stage)"),
+        ("Super + G", "Group windows into tabs"),
+    ]),
+    ("Workspaces", [
+        ("Super + 1 to 0", "Switch workspace"),
+        ("Super + Shift + 1 to 0", "Move the window to a workspace"),
+        ("Super + S", "Show or hide the scratchpad"),
+        ("Super + Alt + S", "Move the window to the scratchpad"),
     ]),
 ]
 
