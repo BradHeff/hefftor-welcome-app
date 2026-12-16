@@ -5,6 +5,14 @@
 @define-color accent_color #c45be3;
 @define-color accent_fg_color #ffffff;
 
+/* libadwaita 1.6+ takes the accent from the system (orange by default on
+   window manager sessions). Keep the Hefftor purple everywhere. */
+:root {
+  --accent-bg-color: #b03bd4;
+  --accent-color: #c45be3;
+  --accent-fg-color: #ffffff;
+}
+
 .hero {
   padding: 28px 32px;
   border-radius: 18px;
@@ -75,4 +83,13 @@
 
 .remix-intro .hero-eyebrow {
   color: @accent_color;
+}
+
+.remix-intro button.suggested-action {
+  background-color: #b03bd4;
+  color: #ffffff;
+}
+
+.remix-intro button.suggested-action:hover {
+  background-color: #c45be3;
 }
