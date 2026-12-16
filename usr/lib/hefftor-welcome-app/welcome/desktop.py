@@ -17,24 +17,27 @@ from . import system
 
 GNOME, XFCE, BSPWM, HLWM, OTHER = "gnome", "xfce", "bspwm", "herbstluftwm", "other"
 PLASMA, PLASMA_TILING = "plasma", "plasma-tiling"
+HYPR = "hyprland"
 
 
 def detect():
-    """Return GNOME, XFCE, BSPWM, HLWM, PLASMA, PLASMA_TILING or OTHER for the running session."""
+    """Return the edition key (GNOME, XFCE, BSPWM, HLWM, HYPR, PLASMA...) for this session."""
     forced = os.environ.get("HEFFTOR_WELCOME_DESKTOP")
     if forced:
         return forced
     values = []
     for var in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"):
         values += [v.strip().lower() for v in re.split(r"[:;]", os.environ.get(var, "")) if v.strip()]
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return HYPR
     for value in values:
-        for name in (HLWM, BSPWM, XFCE, GNOME):
+        for name in (HYPR, HLWM, BSPWM, XFCE, GNOME):
             if name in value:
                 return name
         if value in ("kde", "plasma", "plasmawayland", "plasmax11"):
             return PLASMA_TILING if hyprkwin_enabled() else PLASMA
     # Plain window managers started from .xinitrc often set nothing at all.
-    for name, proc in ((BSPWM, "bspwm"), (HLWM, "herbstluftwm"),
+    for name, proc in ((HYPR, "Hyprland"), (BSPWM, "bspwm"), (HLWM, "herbstluftwm"),
                        (XFCE, "xfce4-session"), (GNOME, "gnome-shell")):
         try:
             if subprocess.run(["pgrep", "-x", proc], stdout=subprocess.DEVNULL,
@@ -94,6 +97,8 @@ class Profile:
             return PLASMA_SHORTCUTS
         if self.key == PLASMA_TILING:
             return TILING_SHORTCUTS
+        if self.key == HYPR:
+            return HYPR_SHORTCUTS
         return []
 
 
@@ -120,6 +125,28 @@ WM_TOOLS = [
          "video-display-symbolic", ["arandr"]),
     Tool("Power menu", "Log out, lock, restart or shut down",
          "system-shutdown-symbolic", ["hefflogout"]),
+]
+
+# Hefftor Remix arranges apps on tiling desktops. It's offered on the
+# editions it supports and hidden where it isn't installed.
+REMIX_TOOL = Tool("Hefftor Remix", "Open a set of apps side by side in one go",
+                  "view-dual-symbolic", ["hefftor-remix"])
+
+# The Hyprland edition's shell is Quickshell. Its panels are opened over IPC.
+SHELL_IPC = ["qs", "-c", "hefftor", "ipc", "call"]
+HYPR_TOOLS = [
+    Tool("Quick settings and themes", "Volume, brightness, Wi-Fi and the colour theme",
+         "preferences-system-symbolic", SHELL_IPC + ["control", "toggle"]),
+    Tool("All shortcuts", "Every key binding, straight from Hyprland",
+         "input-keyboard-symbolic", SHELL_IPC + ["keys", "toggle"]),
+    Tool("Appearance", "GTK theme, icons, fonts and cursor",
+         "applications-graphics-symbolic", ["nwg-look"]),
+    Tool("Displays", "Screen resolution and layout",
+         "video-display-symbolic", ["nwg-displays"]),
+    Tool("Sound", "Outputs, inputs and app volumes",
+         "audio-volume-high-symbolic", ["pavucontrol"]),
+    Tool("Power menu", "Log out, lock, restart or shut down",
+         "system-shutdown-symbolic", SHELL_IPC + ["power", "toggle"]),
 ]
 
 GNOME_TOOLS = [
@@ -184,10 +211,15 @@ def profile(key=None):
                            False, tools, "Windows tile as they open. Super + K lists every key.")
         return Profile(key, "Plasma", "The full KDE Plasma desktop, themed and ready to go.",
                        False, tools, "Press Super to open the menu and search for apps.")
+    if key == HYPR:
+        tools = [REMIX_TOOL] + HYPR_TOOLS + [t for t in COMMON_TOOLS if t.title != "Login screen"]
+        return Profile(HYPR, "Hyprland", "A smooth, animated Wayland tiling desktop with a "
+                       "Quickshell bar.", True, [t for t in tools if t.available],
+                       "Windows tile as they open. Super + F1 shows every key.")
     if key in (BSPWM, HLWM):
         name = "bspwm" if key == BSPWM else "herbstluftwm"
         return Profile(key, name, "A fast tiling window manager driven by the keyboard.",
-                       True, [t for t in WM_TOOLS + COMMON_TOOLS if t.available],
+                       True, [t for t in [REMIX_TOOL] + WM_TOOLS + COMMON_TOOLS if t.available],
                        "Windows tile automatically. Super + Enter opens a terminal.")
     return Profile(OTHER, "HefftorLinux", "Arch Linux, ready to use.", False,
                    [t for t in COMMON_TOOLS if t.available])
@@ -332,6 +364,42 @@ TILING_SHORTCUTS = [
         ("Super + Shift + 1 to 0", "Move the window to a workspace"),
         ("Super + S", "Show or hide the scratchpad"),
         ("Super + Alt + S", "Move the window to the scratchpad"),
+    ]),
+]
+
+HYPR_SHORTCUTS = [
+    ("Apps", [
+        ("Super + Enter", "Open a terminal"),
+        ("Super + Space", "Search apps"),
+        ("Super + Shift + Enter", "Open the file manager"),
+        ("Super + W", "Open the web browser"),
+        ("Super + D", "Drop-down scratchpad terminal"),
+        ("Super + R", "Hefftor Remix: try a workspace layout"),
+        ("Super + F1", "Show every shortcut"),
+    ]),
+    ("Shell", [
+        ("Super + A", "Quick settings and themes"),
+        ("Super + X", "Log out, lock, restart or shut down"),
+        ("Super + K", "Lock the screen"),
+        ("Super + N", "Dismiss notifications"),
+        ("Super + Y", "Hide or show the bar"),
+        ("Print", "Screenshot (Shift for an area, Super for a window)"),
+    ]),
+    ("Windows", [
+        ("Super + Arrows", "Move focus"),
+        ("Super + Shift + Arrows", "Swap windows"),
+        ("Super + Alt + Arrows", "Resize the window"),
+        ("Super + Q", "Close the window"),
+        ("Super + F", "Full screen"),
+        ("Super + Shift + Space", "Float or tile the window"),
+        ("Super + J", "Turn the split the other way"),
+        ("Super + G", "Group windows into tabs"),
+    ]),
+    ("Workspaces", [
+        ("Super + 1 to 0", "Go to a workspace"),
+        ("Super + Shift + 1 to 0", "Move the window to a workspace"),
+        ("Super + Ctrl + 1 to 0", "Send the window without following it"),
+        ("Super + Alt + D", "Move the window to the scratchpad"),
     ]),
 ]
 

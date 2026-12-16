@@ -300,6 +300,10 @@ class Window(Adw.ApplicationWindow):
                             self.run_gparted),
             ]))
 
+        remix = self.remix_intro()
+        if remix:
+            box.append(remix)
+
         heading = Gtk.Label(label="Get started", xalign=0)
         heading.add_css_class("title-3")
         box.append(heading)
@@ -324,6 +328,56 @@ class Window(Adw.ApplicationWindow):
                                  lambda: self.select("community")))
         box.append(card_grid(cards))
         return page_scroller(box, 860)
+
+    # Hefftor Remix ships on the tiling editions it can drive.
+    REMIX_EDITIONS = (desktop.BSPWM, desktop.HLWM, desktop.HYPR)
+    REMIX_GUIDE = "/usr/lib/hefftor-remix/assets/guide.html"
+
+    def remix_intro(self):
+        """A short introduction to Hefftor Remix, or None where it isn't offered."""
+        if self.profile.key not in self.REMIX_EDITIONS or not system.have("hefftor-remix"):
+            return None
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.add_css_class("card")
+        card.add_css_class("remix-intro")
+        inner = Gtk.Box(spacing=18, margin_top=18, margin_bottom=18,
+                        margin_start=18, margin_end=18)
+        icon = Gtk.Image.new_from_icon_name("view-dual-symbolic")
+        icon.set_pixel_size(48)
+        icon.set_valign(Gtk.Align.START)
+        icon.add_css_class("card-icon")
+        inner.append(icon)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
+        eyebrow = Gtk.Label(label="New in HefftorLinux", xalign=0)
+        eyebrow.add_css_class("hero-eyebrow")
+        title = Gtk.Label(label="Hefftor Remix", xalign=0)
+        title.add_css_class("title-2")
+        body = Gtk.Label(xalign=0, wrap=True, label=(
+            "Pick a layout such as Release desk or Study and Remix opens its apps side by "
+            "side on free workspaces. Try it first, then keep it as a shortcut or undo to put "
+            "everything back. You can also capture a layout of your own."))
+        body.add_css_class("dim-label")
+        keys = Gtk.Label(xalign=0, wrap=True,
+                         label="Press Super + R, or use the Remix button on the bar."
+                         if self.profile.key == desktop.HYPR
+                         else "Find it in the app launcher as Hefftor Remix.")
+        keys.add_css_class("caption")
+        buttons = Gtk.Box(spacing=8, margin_top=6)
+        open_btn = Gtk.Button(label="Open Remix")
+        open_btn.add_css_class("suggested-action")
+        open_btn.add_css_class("pill")
+        open_btn.connect("clicked", lambda *_: self.launch_tool(["hefftor-remix"]))
+        buttons.append(open_btn)
+        if os.path.isfile(self.REMIX_GUIDE):
+            guide = Gtk.Button(label="How it works")
+            guide.add_css_class("pill")
+            guide.connect("clicked", lambda *_: system.open_uri("file://" + self.REMIX_GUIDE))
+            buttons.append(guide)
+        for w in (eyebrow, title, body, keys, buttons):
+            text.append(w)
+        inner.append(text)
+        card.append(inner)
+        return card
 
     # ------------------------------------------------------------ desktop
     def desktop_page(self):
