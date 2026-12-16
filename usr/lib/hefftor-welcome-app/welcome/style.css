@@ -85,7 +85,10 @@
   color: @accent_color;
 }
 
+/* Hefftor-Dark's GTK 4 theme paints suggested buttons with a gradient
+   (a background-image), which would cover the colour. */
 .remix-intro button.suggested-action {
+  background-image: none;
   background-color: #b03bd4;
   color: #ffffff;
 }
