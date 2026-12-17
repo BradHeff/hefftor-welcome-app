@@ -88,7 +88,9 @@ class Profile:
         if self.key == BSPWM:
             return parse_sxhkd(find_first(SXHKD_FILES)) or WM_FALLBACK
         if self.key == HLWM:
-            return parse_hlwm(find_first(HLWM_FILES)) or WM_FALLBACK
+            # Most keys live in sxhkd; the autostart adds herbstluftwm's own.
+            return (parse_sxhkd(find_first(HLWM_SXHKD_FILES))
+                    + parse_hlwm(find_first(HLWM_FILES))) or WM_FALLBACK
         if self.key == GNOME:
             return GNOME_SHORTCUTS
         if self.key == XFCE:
@@ -229,6 +231,8 @@ def profile(key=None):
 SXHKD_FILES = ["~/.config/bspwm/sxhkd/sxhkdrc", "~/.config/sxhkd/sxhkdrc",
                "/etc/skel/.config/bspwm/sxhkd/sxhkdrc"]
 HLWM_FILES = ["~/.config/herbstluftwm/autostart", "/etc/skel/.config/herbstluftwm/autostart"]
+HLWM_SXHKD_FILES = ["~/.config/herbstluftwm/sxhkd/sxhkdrc",
+                    "/etc/skel/.config/herbstluftwm/sxhkd/sxhkdrc"]
 
 
 def find_first(paths):

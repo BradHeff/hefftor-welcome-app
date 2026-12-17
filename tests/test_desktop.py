@@ -108,3 +108,22 @@ def test_display_name_prefers_full_name(monkeypatch):
     assert system.display_name() == "Biostest"
     Pw.pw_gecos = "Bios Tester,,,"
     assert system.display_name() == "Bios Tester"
+
+
+def test_hlwm_reads_sxhkd_and_autostart(tmp_path, monkeypatch):
+    cfg = tmp_path / ".config" / "herbstluftwm"
+    (cfg / "sxhkd").mkdir(parents=True)
+    (cfg / "sxhkd" / "sxhkdrc").write_text(textwrap.dedent("""\
+        #Screenshot menu
+        super + c
+            hefftor-capture-menu
+        """))
+    (cfg / "autostart").write_text(textwrap.dedent("""\
+        # Close the window
+        hc keybind $Mod-q close
+        """))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(desktop, "HLWM_SXHKD_FILES", [str(cfg / "sxhkd" / "sxhkdrc")])
+    monkeypatch.setattr(desktop, "HLWM_FILES", [str(cfg / "autostart")])
+    keys = [k for _, items in desktop.Profile(desktop.HLWM, "herbstluftwm", "", True).shortcuts() for k, _ in items]
+    assert "Super + C" in keys and "Super + Q" in keys
