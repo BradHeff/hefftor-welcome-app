@@ -1,11 +1,7 @@
 # =================================================================
 # =                  Author: Brad Heffernan                       =
 # =================================================================
-"""System helpers: live session, packages, launching programs, settings.
-
-Nothing here blocks the GTK main loop for long. Package installs run as
-an async Gio.Subprocess and report back through callbacks.
-"""
+"""System helpers: live session, packages, launching programs, settings."""
 
 import getpass
 import pwd
@@ -26,7 +22,6 @@ SETTINGS_FILE = os.path.join(CONFIG_DIR, "settings.conf")
 SKEL_SETTINGS = "/etc/skel/.config/hefftor-welcome-app/settings.conf"
 AUTOSTART_FILE = os.path.join(HOME, ".config", "autostart", "hefftor-welcome-app.desktop")
 DESKTOP_FILE = "/usr/share/applications/hefftor-welcome-app.desktop"
-PACMAN_LOCK = "/var/lib/pacman/db.lck"
 
 
 def username():
@@ -78,98 +73,58 @@ def open_uri(uri, parent=None):
 
 
 # ---------------------------------------------------------------- terminal
-# (program, arguments that come before the command)
-TERMINALS = [
-    ("ptyxis", ["--"]),
-    ("kgx", ["--"]),
-    ("gnome-terminal", ["--"]),
-    ("xfce4-terminal", ["-x"]),
-    ("alacritty", ["-e"]),
-    ("kitty", []),
-    ("xterm", ["-e"]),
-]
+# Terminal programs in order of preference, with their command argument syntax.
+TERMINALS = {
+    "ptyxis": ["--"],
+    "kgx": ["--"],
+    "gnome-terminal": ["--"],
+    "xfce4-terminal": ["-x"],
+    "konsole": ["-e"],
+    "alacritty": ["-e"],
+    "kitty": [],
+    "urxvt": ["-e"],
+    "xterm": ["-e"],
+}
 
 
-def run_in_terminal(shell_command):
-    """Run a shell command in a terminal window that waits for Enter at the end."""
-    script = shell_command + '; echo; read -r -p "Press Enter to close this window" _'
+def run_in_terminal(argv):
+    """Run argv in a terminal that displays errors and waits for Enter."""
+    script = """
+"$@"
+status=$?
+if [ "$status" -ne 0 ]; then
+    printf '\\nCommand failed (exit status %s). Review the output above.\\n' "$status"
+fi
+printf '\\nPress Enter to close this window '
+IFS= read -r reply
+exit "$status"
+"""
     term = os.environ.get("TERMINAL")
-    candidates = ([(term, ["-e"])] if term else []) + TERMINALS
-    for prog, args in candidates:
-        if prog and have(prog):
-            return launch([prog, *args, "sh", "-c", script])
+    candidates = [term, *TERMINALS] if term else TERMINALS
+    for prog in candidates:
+        args = TERMINALS.get(os.path.basename(prog), ["-e"])
+        if launch([prog, *args, "sh", "-c", script, "sh", *argv]):
+            return True
     return False
 
 
 # ---------------------------------------------------------------- packages
 def installed_packages():
-    """Names of every installed package (empty when pacman is missing)."""
+    """Names of installed packages, or None if the local query fails."""
     try:
-        out = subprocess.run(["pacman", "-Qq"], capture_output=True, text=True, timeout=20)
+        out = subprocess.run(["pacman", "-Qq"], check=True, capture_output=True,
+                             text=True, timeout=2)
         return set(out.stdout.split())
     except (OSError, subprocess.SubprocessError):
-        return set()
+        return None
 
 
-def pacman_busy():
-    return os.path.exists(PACMAN_LOCK)
-
-
-class PackageInstall:
-    """Install packages with pkexec pacman, without blocking the UI.
-
-    on_line(text) gets each line pacman prints; on_done(ok, message) runs
-    once at the end. Both run on the GTK main loop.
-    """
-
-    def __init__(self, packages, on_line, on_done):
-        self.packages = list(packages)
-        self.on_line = on_line
-        self.on_done = on_done
-        self.tail = []
-
-    def start(self):
-        if pacman_busy():
-            self.on_done(False, "Another program is installing software right now. "
-                                "Try again when it has finished.")
-            return
-        argv = ["pkexec", "pacman", "-S", "--needed", "--noconfirm", *self.packages]
-        try:
-            self.proc = Gio.Subprocess.new(
-                argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
-        except GLib.Error as e:
-            self.on_done(False, e.message)
-            return
-        self.stream = Gio.DataInputStream.new(self.proc.get_stdout_pipe())
-        self.stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self._on_line)
-
-    def _on_line(self, stream, result):
-        try:
-            line, _ = stream.read_line_finish_utf8(result)
-        except GLib.Error:
-            line = None
-        if line is None:
-            self.proc.wait_check_async(None, self._on_exit)
-            return
-        line = line.strip()
-        if line:
-            self.tail = (self.tail + [line])[-25:]
-            self.on_line(line)
-        stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self._on_line)
-
-    def _on_exit(self, proc, result):
-        try:
-            proc.wait_check_finish(result)
-        except GLib.Error:
-            pass
-        code = proc.get_exit_status() if proc.get_if_exited() else -1
-        if code == 0:
-            self.on_done(True, "")
-        elif code in (126, 127):
-            # pkexec: the password dialog was dismissed or not authorised
-            self.on_done(False, "cancelled")
-        else:
-            self.on_done(False, "\n".join(self.tail) or "pacman exited with code %d" % code)
+def run_package_transaction(packages=()):
+    """Refresh and upgrade together, with an interactive transaction review."""
+    argv = ["sudo", "pacman", "-Syu"]
+    if packages:
+        argv.extend(["--needed", "--", *packages])
+    return run_in_terminal(argv)
 
 
 # ---------------------------------------------------------------- settings

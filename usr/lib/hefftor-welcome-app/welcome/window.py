@@ -143,9 +143,7 @@ class Window(Adw.ApplicationWindow):
         self.set_size_request(360, 400)
         self.live = system.is_live()
         self.profile = desktop.profile()
-        self.installed = set() if self.live else system.installed_packages()
-        self.busy = None  # the PackageInstall that is running, if any
-        self.install_buttons = []
+        self.installed = set()
 
         self.toasts = Adw.ToastOverlay()
         self.split = Adw.NavigationSplitView(min_sidebar_width=200, max_sidebar_width=240)
@@ -175,6 +173,7 @@ class Window(Adw.ApplicationWindow):
         self.add_breakpoint(bp)
 
         self.select("home")
+        self.connect("notify::is-active", self.refresh_installed)
 
     # ------------------------------------------------------------ chrome
     def sidebar(self):
@@ -317,7 +316,7 @@ class Window(Adw.ApplicationWindow):
                                      "Get the latest fixes and features from Arch and HefftorLinux.",
                                      self.update_system))
             cards.append(action_card("view-app-grid-symbolic", "Add software",
-                                     "Install popular apps with one click.",
+                                     "Browse popular apps and install them with pacman.",
                                      lambda: self.select("software")))
         if system.have("hefftor-skel-gui") and not self.live:
             cards.append(action_card("edit-undo-symbolic", "Restore default settings",
@@ -442,6 +441,10 @@ class Window(Adw.ApplicationWindow):
             note = Adw.Banner(title="Install HefftorLinux first, then add software from here.",
                               revealed=True)
             box.append(note)
+        else:
+            note = Gtk.Label(label="App installs also update the system. Review the changes "
+                                   "in the terminal before confirming.", xalign=0, wrap=True)
+            box.append(note)
         self.software_groups = []
         for category, apps in catalog.SOFTWARE:
             group = Adw.PreferencesGroup(title=category)
@@ -450,7 +453,8 @@ class Window(Adw.ApplicationWindow):
                 row = Adw.ActionRow(title=app["name"], subtitle=app["about"])
                 row.app = app
                 row.add_prefix(image_for(app, 40))
-                row.add_suffix(self.install_widget(app, row))
+                row.install_stack = self.install_widget(app)
+                row.add_suffix(row.install_stack)
                 group.add(row)
                 rows.append(row)
             box.append(group)
@@ -461,22 +465,29 @@ class Window(Adw.ApplicationWindow):
         box.append(self.no_results)
         return page_scroller(box)
 
-    def install_widget(self, app, row):
+    def install_widget(self, app):
         stack = Gtk.Stack(valign=Gtk.Align.CENTER, hhomogeneous=False)
-        button = Gtk.Button(label="Install", valign=Gtk.Align.CENTER)
+        button = Gtk.Button(label="Install…", valign=Gtk.Align.CENTER)
         button.add_css_class("suggested-action")
         button.set_sensitive(not self.live)
-        button.connect("clicked", lambda *_: self.install(app, row, stack))
-        self.install_buttons.append(button)
-        spinner = Gtk.Spinner(spinning=True)
+        button.connect("clicked", lambda *_: self.install(app))
         done = Gtk.Label(label="Installed")
         done.add_css_class("dim-label")
         stack.add_named(button, "install")
-        stack.add_named(spinner, "busy")
         stack.add_named(done, "done")
-        installed = all(p in self.installed for p in app["packages"])
-        stack.set_visible_child_name("done" if installed else "install")
         return stack
+
+    def refresh_installed(self, *_):
+        if self.live or not self.is_active():
+            return
+        installed = system.installed_packages()
+        if installed is None or installed == self.installed:
+            return
+        self.installed = installed
+        for _, rows in self.software_groups:
+            for row in rows:
+                app_installed = installed.issuperset(row.app["packages"])
+                row.install_stack.set_visible_child_name("done" if app_installed else "install")
 
     def filter_software(self, entry):
         text = entry.get_text().strip().lower()
@@ -492,36 +503,11 @@ class Window(Adw.ApplicationWindow):
             any_shown = any_shown or shown > 0
         self.no_results.set_visible(not any_shown)
 
-    def install(self, app, row, stack):
-        if self.busy:
-            self.toast("Please wait for the current install to finish.")
-            return
-        subtitle = app["about"]
-        stack.set_visible_child_name("busy")
-        for b in self.install_buttons:
-            b.set_sensitive(False)
-
-        def on_line(line):
-            row.set_subtitle(GLib.markup_escape_text(line[:90]))
-
-        def on_done(ok, message):
-            self.busy = None
-            row.set_subtitle(subtitle)
-            for b in self.install_buttons:
-                b.set_sensitive(True)
-            if ok:
-                self.installed.update(app["packages"])
-                stack.set_visible_child_name("done")
-                self.toast("%s is installed." % app["name"])
-                return
-            stack.set_visible_child_name("install")
-            if message == "cancelled":
-                self.toast("Install cancelled.")
-            else:
-                self.error_dialog("Couldn't install %s" % app["name"], message)
-
-        self.busy = system.PackageInstall(app["packages"], on_line, on_done)
-        self.busy.start()
+    def install(self, app):
+        if not self.live and not system.run_package_transaction(app["packages"]):
+            self.error_dialog("Couldn't open a terminal",
+                              "Run 'sudo pacman -Syu --needed -- %s' to install %s."
+                              % (" ".join(app["packages"]), app["name"]))
 
     def error_dialog(self, heading, body):
         dialog = Adw.MessageDialog(transient_for=self, heading=heading,
@@ -560,5 +546,5 @@ class Window(Adw.ApplicationWindow):
             self.toast("GParted isn't available.")
 
     def update_system(self):
-        if not system.run_in_terminal("sudo pacman -Syu"):
-            self.toast("No terminal found. Run 'sudo pacman -Syu' to update.")
+        if not system.run_package_transaction():
+            self.toast("Couldn't open a terminal. Run 'sudo pacman -Syu' to update.")
